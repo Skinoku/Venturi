@@ -1,0 +1,102 @@
+diff --git a/crates/vv-app/locales/properties.yml b/crates/vv-app/locales/properties.yml
+index 96d2c97..803dc2a 100644
+--- a/crates/vv-app/locales/properties.yml
++++ b/crates/vv-app/locales/properties.yml
+@@ -393,6 +393,18 @@ props.filters:
+   en: "Filters"
+   it: "Filtri"
+ 
++props.filter_remove:
++  en: "Remove this filter"
++  it: "Rimuovi questo filtro"
++
++props.filter_move_up:
++  en: "Move filter up (applied earlier)"
++  it: "Sposta il filtro su (applicato prima)"
++
++props.filter_move_down:
++  en: "Move filter down (applied later)"
++  it: "Sposta il filtro giù (applicato dopo)"
++
+ props.transition:
+   en: "Transition"
+   it: "Transizione"
+diff --git a/crates/vv-app/src/properties_panel.rs b/crates/vv-app/src/properties_panel.rs
+index 7941477..40b669e 100644
+--- a/crates/vv-app/src/properties_panel.rs
++++ b/crates/vv-app/src/properties_panel.rs
+@@ -889,6 +889,13 @@ fn keyframe_group_size(ui: &egui::Ui) -> egui::Vec2 {
+     )
+ }
+ 
++#[derive(Clone, Copy)]
++enum FilterAction {
++    MoveUp,
++    MoveDown,
++    Remove,
++}
++
+ /// Adds a `kind` filter to the `targets` without one, or (`on` false)
+ /// removes it from those that have it.
+ pub(crate) fn toggle_filter_commands(
+@@ -2456,15 +2463,30 @@ impl VenturiApp {
+                                             if !info.filters.is_empty() {
+                                                 ui.add_space(6.0);
+                                                 let (open, _) = section_header(ui, &t!("props.filters"), false);
+-                                                for filter in info.filters.iter().filter(|_| open) {
++                                                let filter_count = info.filters.len();
++                                                for (index, filter) in info.filters.iter().enumerate().filter(|_| open) {
+                                                     let kind = filter.kind;
+                                                     let mut enabled = filter.enabled;
+                                                     let mut color_window_open = self.settings.panels.color_window_open;
++                                                    let mut filter_action = None;
+                                                     let reset = title_section_header_with(
+                                                         ui,
+                                                         &timeline_ui::filter_label(kind),
+                                                         &mut enabled,
+                                                         |ui| {
++                                                            if ui.small_button("×").on_hover_text(t!("props.filter_remove")).clicked() {
++                                                                filter_action = Some(FilterAction::Remove);
++                                                            }
++                                                            if index + 1 < filter_count
++                                                                && ui.small_button("⏷").on_hover_text(t!("props.filter_move_down")).clicked()
++                                                            {
++                                                                filter_action = Some(FilterAction::MoveDown);
++                                                            }
++                                                            if index > 0
++                                                                && ui.small_button("⏶").on_hover_text(t!("props.filter_move_up")).clicked()
++                                                            {
++                                                                filter_action = Some(FilterAction::MoveUp);
++                                                            }
+                                                             if kind.has_grade() {
+                                                                 crate::icon_toggle(ui, &mut color_window_open, crate::ToolbarIcon::Color)
+                                                                     .on_hover_text(t!("color.open_window"));
+@@ -2656,6 +2678,7 @@ impl VenturiApp {
+                                                         && new_color.is_none()
+                                                         && keyframes.is_empty()
+                                                         && enabled == filter.enabled
++                                                        && filter_action.is_none()
+                                                     {
+                                                         continue;
+                                                     }
+@@ -2669,6 +2692,20 @@ impl VenturiApp {
+                                                         };
+                                                         let clip_ref = (t.timeline, t.track_index, t.clip_id);
+                                                         let mut new_filters = effects.filters.clone();
++                                                        if let Some(action) = filter_action {
++                                                            match action {
++                                                                FilterAction::Remove => {
++                                                                    new_filters.remove(pos);
++                                                                }
++                                                                FilterAction::MoveUp if pos > 0 => new_filters.swap(pos - 1, pos),
++                                                                FilterAction::MoveDown if pos + 1 < new_filters.len() => {
++                                                                    new_filters.swap(pos, pos + 1);
++                                                                }
++                                                                _ => continue,
++                                                            }
++                                                            pending_effects.push(set_filters(clip_ref, new_filters));
++                                                            continue;
++                                                        }
+                                                         let defaults = vv_core::ClipFilter::new(kind);
+                                                         let own = &mut new_filters[pos];
+                                                         if reset || enabled != filter.enabled {

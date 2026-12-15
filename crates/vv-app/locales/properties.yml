@@ -393,6 +393,18 @@ props.filters:
   en: "Filters"
   it: "Filtri"
 
+props.filter_remove:
+  en: "Remove this filter"
+  it: "Rimuovi questo filtro"
+
+props.filter_move_up:
+  en: "Move filter up (applied earlier)"
+  it: "Sposta il filtro su (applicato prima)"
+
+props.filter_move_down:
+  en: "Move filter down (applied later)"
+  it: "Sposta il filtro giù (applicato dopo)"
+
 props.transition:
   en: "Transition"
   it: "Transizione"
