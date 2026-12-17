@@ -1,7 +1,7 @@
 //! Media pool and effects panels.
 
 use super::*;
-use media_pool::RenameTarget;
+use media_pool::{PoolColumn, RenameTarget};
 use pool_view::{
     HEADER_HEIGHT, MenuChoice, PoolEntry, PoolEvent, PoolFolder, PoolMenus, PoolView, Thumb,
 };
@@ -566,6 +566,15 @@ impl VenturiApp {
                 }
             }
         }
+        // From inside a compound clip still the whole timeline around it.
+        let timeline = self.timeline_stack.first().copied().or(self.timeline_id);
+        let usage = timeline
+            .filter(|_| {
+                let columns = self.settings.panels.media_pool_columns;
+                columns.shown(PoolColumn::Usage)
+            })
+            .map(|id| self.session.project.media_usage(id))
+            .unwrap_or_default();
         let entries = self
             .session
             .project
@@ -587,6 +596,7 @@ impl VenturiApp {
                     name: file_label(&item.path),
                     folder: item.folder,
                     meta: item.meta.clone(),
+                    usage: usage.get(&id).copied().unwrap_or(0),
                     thumb,
                     proxy: self
                         .proxy_worker
@@ -618,6 +628,8 @@ impl VenturiApp {
                 },
                 kinetic_scroll: self.settings.kinetic_scroll_media_pool,
                 layout: &mut self.settings.panels.media_pool_layout,
+                available_columns: &[PoolColumn::Usage, PoolColumn::Duration],
+                columns: &mut self.settings.panels.media_pool_columns,
                 item_hint: t!("pool.item_hint"),
                 empty_hint: None,
             },
