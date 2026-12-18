@@ -64,6 +64,14 @@ pool.delete_hint:
   en: "Removes them from the project, timelines included; undo restores them"
   it: "Li rimuove dal progetto, timeline comprese; annulla li ripristina"
 
+pool.show_usage:
+  en: "Show usage in timelines"
+  it: "Mostra utilizzo nelle timeline"
+
+pool.show_usage_hint:
+  en: "Previews the clip and highlights on the playback bar the parts already used in the timelines"
+  it: "Mostra l'anteprima della clip ed evidenzia sulla barra di riproduzione le parti già usate nelle timeline"
+
 pool.relink_many:
   en: "Relink %{count} selected clips..."
   it: "Relink %{count} clip selezionate..."

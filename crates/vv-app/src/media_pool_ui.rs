@@ -289,6 +289,7 @@ struct ProjectMenus<'a> {
 }
 
 enum ProjectAction {
+    ShowUsage(MediaId),
     Delete,
     DuplicateTimeline(MediaId),
     Relink,
@@ -322,6 +323,16 @@ impl PoolMenus<MediaId, FolderId> for ProjectMenus<'_> {
                 ProjectAction::DuplicateTimeline(entry.id),
             );
             pool_view::rename_button(ui, entry, out);
+            ui.separator();
+        } else {
+            if ui
+                .button(t!("pool.show_usage"))
+                .on_hover_text(t!("pool.show_usage_hint"))
+                .clicked()
+            {
+                out.push(MenuChoice::Action(ProjectAction::ShowUsage(entry.id)));
+                ui.close();
+            }
             ui.separator();
         }
         let relink = if selected > 1 {
@@ -644,9 +655,14 @@ impl VenturiApp {
                 // the pool there is no parent to stack in the breadcrumb.
                 // "Preview" makes no sense for it.
                 PoolEvent::Open(id) => {
+                    self.browse_usage = None;
                     if !self.open_pool_compound(id) {
                         *preview_action = Some(Browsed::Media(id));
                     }
+                }
+                PoolEvent::Action(ProjectAction::ShowUsage(id)) => {
+                    self.browse_usage = Some(id);
+                    *preview_action = Some(Browsed::Media(id));
                 }
                 PoolEvent::DragStarted(media) => {
                     let set = timeline_ui::MediaDragSet {
