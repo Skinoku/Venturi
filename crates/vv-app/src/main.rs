@@ -395,6 +395,9 @@ struct VenturiApp {
     browse_playhead: FrameIdx,
     /// In/out of the preview: the portion dragged from the viewer onto the timeline.
     browse_marks: transport::MarkRange,
+    /// "Show usage" from the pool: while this media is browsed, the playback
+    /// bar highlights the parts of it the timelines use.
+    browse_usage: Option<MediaId>,
     browse_audio_streams: usize,
 
     /// Video buffer of the timeline. `None` until there is a timeline.
@@ -578,6 +581,7 @@ impl Default for VenturiApp {
             browsing: None,
             browse_playhead: 0,
             browse_marks: transport::MarkRange::default(),
+            browse_usage: None,
             browse_audio_streams: 0,
             render_ahead: None,
             render_ahead_generation: 0,
@@ -711,7 +715,17 @@ impl VenturiApp {
     }
 
     fn preview_media(&mut self, media_id: MediaId) {
+        self.browse_usage = None;
         self.preview(&Browsed::Media(media_id));
+    }
+
+    fn browse_used_ranges(&self) -> Vec<(FrameIdx, FrameIdx)> {
+        match (&self.browsing, self.browse_usage) {
+            (Some(Browsed::Media(browsed)), Some(id)) if *browsed == id => {
+                vv_core::used_source_ranges(&self.session.project, id)
+            }
+            _ => Vec::new(),
+        }
     }
 
     /// The pool item or the library asset's media.
@@ -960,6 +974,7 @@ impl VenturiApp {
             self.reset_playback_speed_to_normal();
         }
         self.browsing = None;
+        self.browse_usage = None;
         self.browsing_render_ahead = None;
         self.preview_meta = None;
         // The clock stayed at the preview position: force the seek to the
@@ -2833,7 +2848,14 @@ impl VenturiApp {
                         .rect_filled(bar, 0.0, egui::Color32::from_black_alpha(170));
                     let inner = bar.shrink2(egui::vec2(24.0, 24.0));
                     ui.scope_builder(egui::UiBuilder::new().max_rect(inner), |ui| {
-                        action = transport::show_transport(ui, total, playhead, marks, playing);
+                        action = transport::show_transport(
+                            ui,
+                            total,
+                            playhead,
+                            marks,
+                            &self.browse_used_ranges(),
+                            playing,
+                        );
                     });
                 }
             });
@@ -5065,11 +5087,12 @@ impl VenturiApp {
                     });
                 });
             let (total, playhead, marks, playing) = self.transport_state();
+            let used = self.browse_used_ranges();
             egui::Panel::bottom("transport")
                 .resizable(false)
                 .show(ui, |ui| {
                     transport_action =
-                        transport::show_transport(ui, total, playhead, marks, playing);
+                        transport::show_transport(ui, total, playhead, marks, &used, playing);
                 });
             egui::Panel::top("viewer_zoom_bar")
                 .resizable(false)
